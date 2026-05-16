@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitLife 360 - Dashboard Interactivo</title>
+    <!-- Importación de Chart.js para las gráficas interactivas -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        /* Definición de la paleta de colores de FitLife 360 */
+        :root {
+            --primary-blue: #003057;
+            --secondary-blue: #005b9f;
+            --lime-green: #D4E23C;
+            --bg-color: #E9ECEF;
+            --card-bg: #FFFFFF;
+            --text-dark: #333333;
+            --text-gray: #6C757D;
+            --danger-red: #d9534f;
+            --success-green: #28a745;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'Roboto', sans-serif;
+            color: var(--text-dark);
+            display: flex;
+            height: 100vh;
+            overflow: hidden; /* Evitar scroll general, solo en contenido */
+        }
+
+        /* Estilos del Menú Lateral (Sidebar) */
+        .sidebar {
+            width: 260px;
+            background-color: var(--primary-blue);
+            color: white;
+            padding: 25px 15px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .sidebar h2 {
+            font-family: 'Montserrat', sans-serif;
+            color: var(--lime-green);
+            text-align: center;
+            border-bottom: 2px solid rgba(212, 226, 60, 0.3);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+            font-size: 24px;
+            letter-spacing: 1px;
+        }
+
+        .menu-item {
+            padding: 15px 20px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+        }
+
+        .menu-item:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            transform: translateX(5px);
+        }
+
+        .menu-item.active {
+            background-color: var(--lime-green);
+            color: var(--primary-blue);
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .menu-item i { 
+            margin-right: 15px;
+            width: 20px;
+            text-align: center;
+        }
+
+        /* Área de Contenido Principal */
+        .main-content {
+            flex-grow: 1;
+            padding: 30px 40px;
+            box-sizing: border-box;
+            overflow-y: auto; /* Permitir scroll si el contenido es muy largo */
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 30px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 15px;
+        }
+
+        .header h1 {
+            font-family: 'Montserrat', sans-serif;
+            color: var(--primary-blue);
+            margin: 0;
+            font-size: 32px;
+        }
+
+        .status-badge {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pulse-dot {
+            height: 8px;
+            width: 8px;
+            background-color: var(--success-green);
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(40, 167, 69, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(40, 167, 69, 0); }
+        }
+
+        /* Vistas (Para alternar entre ellas) */
+        .view-section {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .view-section.active-view {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Tarjetas de Indicadores (KPIs) */
+        .kpi-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .kpi-card {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border-bottom: 5px solid var(--primary-blue);
+            transition: transform 0.3s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .kpi-card.alert {
+            border-bottom-color: var(--danger-red);
+        }
+
+        .kpi-card.highlight {
+            border-bottom-color: var(--lime-green);
+        }
+
+        .kpi-title {
+            color: var(--text-gray);
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .kpi-value {
+            font-family: 'Montserrat', sans-serif;
+            color: var(--primary-blue);
+            font-size: 36px;
+            font-weight: 700;
+            margin: 15px 0 5px 0;
+        }
+
+        .kpi-card.alert .kpi-value { color: var(--danger-red); }
+
+        .kpi-subtitle {
+            color: var(--text-gray);
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* Contenedor de Gráficas */
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .charts-container.single {
+            grid-template-columns: 1fr;
+        }
+
+        .chart-card {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            position: relative;
+        }
+
+        .chart-card h3 {
+            font-family: 'Montserrat', sans-serif;
+            color: var(--primary-blue);
+            margin-top: 0;
+            margin-bottom: 25px;
+            font-size: 18px;
+            border-left: 4px solid var(--lime-green);
+            padding-left: 10px;
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            height: 300px; /* Altura fija para gráficas uniformes */
+            width: 100%;
+        }
+
+        /* Tabla de Datos Estilizada */
+        .table-card {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            color: var(--primary-blue);
+            padding: 15px;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 13px;
+            border-bottom: 2px solid var(--primary-blue);
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            color: var(--text-dark);
+            vertical-align: middle;
+        }
+
+        tr:hover td {
+            background-color: #f4f6f8;
+        }
+
+        .badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            display: inline-block;
+        }
+        .badge-danger { background-color: #ffeeba; color: #856404; }
+        .badge-success { background-color: #d4edda; color: #155724; }
+        .badge-info { background-color: #e2e3e5; color: #383d41; }
+        
+        .cluster-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Menú Lateral -->
+    <div class="sidebar">
+        <h2>FitLife 360</h2>
+        <div class="menu-item active" onclick="switchView('executive', this)">
+            <i class="fas fa-chart-pie"></i> Vista Ejecutiva
+        </div>
+        <div class="menu-item" onclick="switchView('clusters', this)">
+            <i class="fas fa-users"></i> Detalle de Clusters
+        </div>
+        
+        <div style="margin-top: auto; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 12px; color: rgba(255,255,255,0.6); text-align: center;">
+            Desarrollado por el equipo de Datos<br>
+            Modelo: K-Means (k=4)
+        </div>
+    </div>
+
+    <!-- Contenido Principal -->
+    <div class="main-content">
+        
+        <div class="header">
+            <div>
+                <h1 id="page-title">Dashboard de Segmentación</h1>
+                <div style="color: var(--text-gray); margin-top: 8px; font-size: 14px;">
+                    <i class="fas fa-database"></i> Origen: PostgreSQL (Tabla: socios_segmentados)
+                </div>
+            </div>
+            <div class="status-badge">
+                <span class="pulse-dot"></span> Conexión en vivo
+            </div>
+        </div>
+
+        <!-- ==========================================
+             VISTA 1: EJECUTIVA (Por defecto)
+             ========================================== -->
+        <div id="view-executive" class="view-section active-view">
+            
+            <!-- Tarjetas KPI Globales -->
+            <div class="kpi-container">
+                <div class="kpi-card">
+                    <div class="kpi-title">Total Socios Analizados</div>
+                    <div class="kpi-value">973</div>
+                    <div class="kpi-subtitle"><i class="fas fa-check-circle" style="color: var(--success-green);"></i> Datos limpios (100%)</div>
+                </div>
+                <div class="kpi-card alert">
+                    <div class="kpi-title">Riesgo de Churn Global</div>
+                    <div class="kpi-value">22.2%</div>
+                    <div class="kpi-subtitle"><i class="fas fa-exclamation-triangle" style="color: var(--danger-red);"></i> Foco: Principiantes Casuales</div>
+                </div>
+                <div class="kpi-card highlight">
+                    <div class="kpi-title">Asistencia Promedio</div>
+                    <div class="kpi-value">3.3 <span style="font-size: 16px; color: var(--text-gray);">días/sem</span></div>
+                    <div class="kpi-subtitle"><i class="fas fa-calendar-alt"></i> Cadena completa</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Calorías por Sesión</div>
+                    <div class="kpi-value">905 <span style="font-size: 16px; color: var(--text-gray);">kcal</span></div>
+                    <div class="kpi-subtitle"><i class="fas fa-fire" style="color: orange;"></i> Perfil alta intensidad</div>
+                </div>
+            </div>
+
+            <!-- Gráficas Principales -->
+            <div class="charts-container">
+                <div class="chart-card">
+                    <h3>Distribución de Población</h3>
+                    <div class="canvas-wrapper">
+                        <canvas id="donutChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>Rendimiento y Asistencia por Segmento</h3>
+                    <div class="canvas-wrapper">
+                        <canvas id="barLineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             VISTA 2: DETALLE DE CLUSTERS
+             ========================================== -->
+        <div id="view-clusters" class="view-section">
+            
+            <div class="charts-container single">
+                <div class="chart-card">
+                    <h3>Comparativa de Composición Corporal vs Rendimiento</h3>
+                    <div class="canvas-wrapper">
+                        <canvas id="scatterChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-card">
+                <h3 style="font-family: 'Montserrat'; color: var(--primary-blue); margin-top: 0; border-left: 4px solid var(--lime-green); padding-left: 10px;">Catálogo de Perfiles Accionables</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Segmento K-Means</th>
+                            <th>Población</th>
+                            <th>Perfil Biométrico</th>
+                            <th>Entrenamiento Base</th>
+                            <th>Recomendación Estratégica</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <strong><span class="cluster-indicator" style="background-color: var(--lime-green);"></span>Cluster 0: Élite</strong>
+                            </td>
+                            <td>191 <span style="color:var(--text-gray); font-size:12px;">(19.6%)</span></td>
+                            <td>Grasa: 14.7% | 1,265 kcal</td>
+                            <td>Yoga / Alto Rendimiento</td>
+                            <td><span class="badge badge-success">Fidelización Premium</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong><span class="cluster-indicator" style="background-color: var(--primary-blue);"></span>Cluster 1: Fuerza</strong>
+                            </td>
+                            <td>348 <span style="color:var(--text-gray); font-size:12px;">(35.8%)</span></td>
+                            <td>Grasa: 28.2% | 915 kcal</td>
+                            <td>Strength (Pesas)</td>
+                            <td><span class="badge badge-info">Upselling de Nutrición</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong><span class="cluster-indicator" style="background-color: var(--secondary-blue);"></span>Cluster 2: Transf.</strong>
+                            </td>
+                            <td>218 <span style="color:var(--text-gray); font-size:12px;">(22.4%)</span></td>
+                            <td>Grasa: 24.9% | 878 kcal</td>
+                            <td>Cardio Intenso</td>
+                            <td><span class="badge badge-info">Monitoreo de Progreso</span></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong><span class="cluster-indicator" style="background-color: #8ca8c4;"></span>Cluster 3: Casual</strong>
+                            </td>
+                            <td>216 <span style="color:var(--text-gray); font-size:12px;">(22.2%)</span></td>
+                            <td>Grasa: 28.6% | 597 kcal</td>
+                            <td>Cardio Ligero</td>
+                            <td><span class="badge badge-danger">Intervención Anti-Churn</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Lógica de Interactividad y Gráficas -->
+    <script>
+        // Variables globales para instancias de gráficas (para poder destruirlas y recrearlas si es necesario)
+        let chartDonut, chartBarLine, chartScatter;
+
+        // Función para cambiar de vista (Navegación del Sidebar)
+        function switchView(viewName, menuItemElement) {
+            // Actualizar botones del menú
+            document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('active'));
+            menuItemElement.classList.add('active');
+
+            // Ocultar todas las vistas
+            document.querySelectorAll('.view-section').forEach(section => section.classList.remove('active-view'));
+            
+            // Mostrar la vista seleccionada
+            document.getElementById('view-' + viewName).classList.add('active-view');
+
+            // Cambiar título de página dinámicamente
+            const titleElement = document.getElementById('page-title');
+            if(viewName === 'executive') {
+                titleElement.innerText = "Dashboard de Segmentación";
+            } else if (viewName === 'clusters') {
+                titleElement.innerText = "Análisis Detallado por Clúster";
+            }
+        }
+
+        // Configuración de colores globales para Chart.js
+        Chart.defaults.font.family = "'Roboto', sans-serif";
+        Chart.defaults.color = '#6C757D';
+
+        // Inicialización de Gráficas al cargar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            // 1. Gráfica de Dona (Distribución)
+            const ctxDonut = document.getElementById('donutChart').getContext('2d');
+            chartDonut = new Chart(ctxDonut, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Cluster 1: Fuerza', 'Cluster 2: Transformación', 'Cluster 3: Casuales', 'Cluster 0: Élite'],
+                    datasets: [{
+                        data: [35.8, 22.4, 22.2, 19.6],
+                        backgroundColor: [
+                            '#003057', // primary-blue
+                            '#005b9f', // secondary-blue
+                            '#8ca8c4', // blue-gray
+                            '#D4E23C'  // lime-green
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { padding: 20, usePointStyle: true } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ' ' + context.label + ': ' + context.raw + '%';
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%' // Hace la dona más delgada
+                }
+            });
+
+            // 2. Gráfica Combinada (Barras + Línea)
+            const ctxBarLine = document.getElementById('barLineChart').getContext('2d');
+            chartBarLine = new Chart(ctxBarLine, {
+                type: 'bar',
+                data: {
+                    labels: ['Cluster 0: Élite', 'Cluster 1: Fuerza', 'Cluster 2: Transf.', 'Cluster 3: Casual'],
+                    datasets: [
+                        {
+                            label: 'Días Asistencia/Semana (Línea)',
+                            data: [4.5, 3.3, 3.0, 2.5],
+                            type: 'line',
+                            borderColor: '#D4E23C', // Lime green
+                            backgroundColor: '#D4E23C',
+                            borderWidth: 4,
+                            pointRadius: 6,
+                            pointBackgroundColor: '#FFFFFF',
+                            pointBorderWidth: 3,
+                            tension: 0.3,
+                            yAxisID: 'y1',
+                            order: 0
+                        },
+                        {
+                            label: 'Calorías Promedio (Barras)',
+                            data: [1265, 915, 878, 597],
+                            backgroundColor: 'rgba(0, 48, 87, 0.8)', // Primary blue with opacity
+                            hoverBackgroundColor: '#003057',
+                            borderRadius: 6,
+                            yAxisID: 'y',
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true } }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { 
+                            type: 'linear', 
+                            position: 'left',
+                            title: { display: true, text: 'Calorías (kcal)', font: {weight: 'bold'} },
+                            grid: { borderDash: [5, 5] }
+                        },
+                        y1: { 
+                            type: 'linear', 
+                            position: 'right', 
+                            title: { display: true, text: 'Frecuencia (Días)', font: {weight: 'bold'} },
+                            grid: { drawOnChartArea: false },
+                            min: 0, max: 6
+                        }
+                    }
+                }
+            });
+
+            // 3. Gráfica de Dispersión (Scatter) para la Vista de Clusters
+            const ctxScatter = document.getElementById('scatterChart').getContext('2d');
+            chartScatter = new Chart(ctxScatter, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: 'Cluster 0: Élite',
+                            data: [{x: 14.7, y: 1265}],
+                            backgroundColor: '#D4E23C',
+                            pointRadius: 15,
+                            pointHoverRadius: 18
+                        },
+                        {
+                            label: 'Cluster 1: Fuerza',
+                            data: [{x: 28.2, y: 915}],
+                            backgroundColor: '#003057',
+                            pointRadius: 15,
+                            pointHoverRadius: 18
+                        },
+                        {
+                            label: 'Cluster 2: Transf.',
+                            data: [{x: 24.9, y: 878}],
+                            backgroundColor: '#005b9f',
+                            pointRadius: 15,
+                            pointHoverRadius: 18
+                        },
+                        {
+                            label: 'Cluster 3: Casual',
+                            data: [{x: 28.6, y: 597}],
+                            backgroundColor: '#8ca8c4',
+                            pointRadius: 15,
+                            pointHoverRadius: 18
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ' - Grasa: ' + context.parsed.x + '%, Calorías: ' + context.parsed.y;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Porcentaje de Grasa Corporal (%)', font: {weight: 'bold', size: 14} },
+                            min: 10, max: 35
+                        },
+                        y: {
+                            title: { display: true, text: 'Gasto Calórico Promedio (kcal)', font: {weight: 'bold', size: 14} },
+                            min: 400, max: 1400
+                        }
+                    }
+                }
+            });
+
+        });
+    </script>
+</body>
+</html>
